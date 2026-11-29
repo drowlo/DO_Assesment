@@ -1,0 +1,50 @@
+parameters:
+  - name: computeTarget
+    type: string
+  - name: serviceName
+    type: string
+  - name: imageRepository
+    type: string
+  - name: imageDigest
+    type: string
+  - name: incidentTicketId
+    type: string
+
+steps:
+  - task: AzureCLI@2
+    displayName: 'Expedited Emergency Rollout & WORM Audit Record Emission'
+    inputs:
+      azureSubscription: 'sc-mr-deploy-prod-oidc'
+      scriptType: 'bash'
+      scriptLocation: 'inlineScript'
+      inlineScript: |
+        set -euo pipefail
+        TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+        RECORD_FILE="emergency-audit-$(date -u +%Y%m%d)-${{ parameters.incidentTicketId }}.json"
+
+        cat <<EOF > "${RECORD_FILE}"
+        {
+          "recordVersion": "1.0",
+          "timestampUtc": "${TIMESTAMP}",
+          "incidentTicketId": "${{ parameters.incidentTicketId }}",
+          "serviceName": "${{ parameters.serviceName }}",
+          "computeTarget": "${{ parameters.computeTarget }}",
+          "gitCommitSha": "$(Build.SourceVersion)",
+          "imageDigest": "${{ parameters.imageDigest }}",
+          "requestedBy": "$(Build.RequestedForEmail)",
+          "pipelineRunId": "$(Build.BuildId)",
+          "skippedGates": ["customIntegrationSteps", "extendedCanarySoak", "businessHoursLock"],
+          "enforcedGates": ["unitTests", "gitleaks", "trivyCritical", "notationHsmSign", "emergencyApproval"],
+          "reconciliationStatus": "PENDING",
+          "reconciliationDueUtc": "$(date -u -d '+24 hours' +"%Y-%m-%dT%H:%M:%SZ")"
+        }
+        EOF
+
+        az storage blob upload           --account-name stmrprodevidence01           --container-name emergency-audits           --name "${{ parameters.serviceName }}/${RECORD_FILE}"           --file "${RECORD_FILE}"           --auth-mode login
+
+        if [ "${{ parameters.computeTarget }}" == "aca" ]; then
+          az containerapp update             --name "ca-mr-${{ parameters.serviceName }}-prod-01"             --resource-group "rg-mr-${{ parameters.serviceName }}-prod-eus2-01"             --image "acrmrprodshared01.azurecr.io/${{ parameters.imageRepository }}@${{ parameters.imageDigest }}"
+        elif [ "${{ parameters.computeTarget }}" == "aks" ]; then
+          az aks get-credentials -g "rg-mr-${{ parameters.serviceName }}-prod-eus2-01" -n "aks-mr-prod-eus2-01" --overwrite-existing
+          kubectl set image deployment/${{ parameters.serviceName }}             ${{ parameters.serviceName }}="acrmrprodshared01.azurecr.io/${{ parameters.imageRepository }}@${{ parameters.imageDigest }}"             -n "ns-${{ parameters.serviceName }}-prod"
+        fi

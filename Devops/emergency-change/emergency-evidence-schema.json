@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MeridianRidgeEmergencyDeploymentAuditRecord",
+  "type": "object",
+  "required": [
+    "recordVersion",
+    "timestampUtc",
+    "incidentTicketId",
+    "serviceName",
+    "computeTarget",
+    "gitCommitSha",
+    "imageDigest",
+    "requestedBy",
+    "pipelineRunId",
+    "skippedGates",
+    "enforcedGates",
+    "reconciliationStatus",
+    "reconciliationDueUtc"
+  ],
+  "properties": {
+    "recordVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "timestampUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "incidentTicketId": {
+      "type": "string",
+      "pattern": "^INC-[0-9]{5,8}$"
+    },
+    "serviceName": {
+      "type": "string"
+    },
+    "computeTarget": {
+      "type": "string",
+      "enum": [
+        "aks",
+        "aca",
+        "functions"
+      ]
+    },
+    "gitCommitSha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "imageDigest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "requestedBy": {
+      "type": "string",
+      "format": "email"
+    },
+    "pipelineRunId": {
+      "type": "string"
+    },
+    "skippedGates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "enforcedGates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reconciliationStatus": {
+      "type": "string",
+      "enum": [
+        "PENDING",
+        "RECONCILED",
+        "OVERDUE"
+      ]
+    },
+    "reconciliationDueUtc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

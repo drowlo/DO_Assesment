@@ -1,0 +1,92 @@
+parameters:
+  - name: serviceName
+    type: string
+  - name: imageRepository
+    type: string
+  - name: dockerfilePath
+    type: string
+  - name: customIntegrationSteps
+    type: stepList
+    default: []
+  - name: emergencyHotfixMode
+    type: boolean
+    default: false
+
+jobs:
+  - job: CI_Build_Sign
+    displayName: 'Verify, Build, Attach SBOM & Sign with Notation'
+    pool:
+      name: 'mdp-mr-runners-eus2-01'
+    steps:
+      - checkout: self
+        fetchDepth: 0
+
+      - task: Bash@3
+        displayName: 'Gate 1 & 2: Secret Scan (Gitleaks) & Dependency SCA (Trivy FS)'
+        inputs:
+          targetType: 'inline'
+          script: |
+            set -euo pipefail
+            mkdir -p $(Build.ArtifactStagingDirectory)/evidence
+            gitleaks detect --source . --exit-code 1               --report-format sarif               --report-path $(Build.ArtifactStagingDirectory)/evidence/gitleaks.sarif
+
+            trivy fs --scanners vuln --severity CRITICAL,HIGH --exit-code 1               --format sarif               -o $(Build.ArtifactStagingDirectory)/evidence/trivy-fs.sarif .
+
+      - task: Bash@3
+        displayName: 'Gate 3: Infrastructure-as-Code Policy Check (Checkov)'
+        inputs:
+          targetType: 'inline'
+          script: |
+            set -euo pipefail
+            if [ -d "./infra" ]; then
+              checkov -d ./infra                 --framework bicep terraform kubernetes                 --hard-fail-on CRITICAL,HIGH                 --output sarif > $(Build.ArtifactStagingDirectory)/evidence/checkov.sarif
+            fi
+
+      - task: Bash@3
+        displayName: 'Gate 4: Mandatory Unit Tests'
+        inputs:
+          targetType: 'inline'
+          script: |
+            set -euo pipefail
+            chmod +x ./scripts/run-unit-tests.sh
+            ./scripts/run-unit-tests.sh
+
+      - ${{ if eq(parameters.emergencyHotfixMode, false) }}:
+        - ${{ parameters.customIntegrationSteps }}
+
+      - task: AzureCLI@2
+        name: BuildAndSignStep
+        displayName: 'Gate 5 & 6: ACR Remote Build, Trivy Image, Syft SBOM & Notation Sign'
+        inputs:
+          azureSubscription: 'sc-mr-platform-build-oidc'
+          scriptType: 'bash'
+          scriptLocation: 'inlineScript'
+          inlineScript: |
+            set -euo pipefail
+            REGISTRY="$(acrRegistry)"
+            REPO="${{ parameters.imageRepository }}"
+            COMMIT_TAG="$(Build.SourceVersion)"
+
+            DIGEST=$(az acr build               --registry acrmrprodshared01               --image "${REPO}:${COMMIT_TAG}"               --file "${{ parameters.dockerfilePath }}"               .               --no-logs               --query "outputImages[0].digest" -o tsv)
+
+            IMAGE_REF="${REGISTRY}/${REPO}@${DIGEST}"
+            echo "##vso[task.setvariable variable=imageDigest;isOutput=true]${DIGEST}"
+
+            trivy image --severity CRITICAL --exit-code 1 --format sarif               -o $(Build.ArtifactStagingDirectory)/evidence/trivy-image.sarif "${IMAGE_REF}"
+
+            syft "${IMAGE_REF}" -o cyclonedx-json > $(Build.ArtifactStagingDirectory)/evidence/sbom.cdx.json
+            oras attach "${IMAGE_REF}"               --artifact-type application/vnd.cyclonedx+json               $(Build.ArtifactStagingDirectory)/evidence/sbom.cdx.json
+
+            az acr login --name acrmrprodshared01
+            KEY_ID=$(az keyvault certificate show               --name "$(signingCertName)"               --vault-name "$(keyVaultName)"               --query 'kid' -o tsv)
+
+            notation sign               --signature-format cose               --id "${KEY_ID}"               --plugin azure-kv               --plugin-config credential_type=workloadid               "${IMAGE_REF}"
+
+            notation ls "${IMAGE_REF}"
+
+      - task: PublishBuildArtifacts@1
+        displayName: 'Archive Signed Evidence Bundle'
+        condition: always()
+        inputs:
+          PathtoPublish: '$(Build.ArtifactStagingDirectory)/evidence'
+          ArtifactName: 'compliance-evidence-$(Build.BuildId)'

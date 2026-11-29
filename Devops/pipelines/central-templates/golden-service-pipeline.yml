@@ -1,0 +1,135 @@
+# Repository: mr-platform-templates (Signed Tag: v1.4.2)
+# Maintainer: Meridian Ridge Platform Engineering <platform-eng@meridianridge.io>
+# Enforced via Azure DevOps Environment "Required Template" check on 'mr-prod'
+
+parameters:
+  - name: serviceName
+    type: string
+  - name: computeTarget
+    type: string
+    values: ['aks', 'aca', 'functions']
+  - name: imageRepository
+    type: string
+  - name: dockerfilePath
+    type: string
+    default: 'Dockerfile'
+  - name: canaryDurationMinutes
+    type: number
+    default: 15
+  - name: customIntegrationSteps
+    type: stepList
+    default: []
+  - name: emergencyHotfixMode
+    type: boolean
+    default: false
+  - name: incidentTicketId
+    type: string
+    default: ''
+
+variables:
+  - name: platformTemplateVersion
+    value: 'v1.4.2'
+  - name: acrRegistry
+    value: 'acrmrprodshared01.azurecr.io'
+  - name: keyVaultName
+    value: 'kv-mr-prod-signing-01'
+  - name: signingCertName
+    value: 'cert-mr-acr-sign'
+
+stages:
+  - stage: BuildAndAttest
+    displayName: '1. Build, Controls-as-Code, SBOM & Cryptographic Sign'
+    jobs:
+      - template: stages/build-sign-sbom.yml
+        parameters:
+          serviceName: ${{ parameters.serviceName }}
+          imageRepository: ${{ parameters.imageRepository }}
+          dockerfilePath: ${{ parameters.dockerfilePath }}
+          customIntegrationSteps: ${{ parameters.customIntegrationSteps }}
+          emergencyHotfixMode: ${{ parameters.emergencyHotfixMode }}
+
+  - stage: DeployStaging
+    displayName: '2. Promote Immutable Digest to Staging'
+    dependsOn: BuildAndAttest
+    condition: and(succeeded(), eq('${{ parameters.emergencyHotfixMode }}', 'false'))
+    variables:
+      digest: $[ stageDependencies.BuildAndAttest.CI_Build_Sign.outputs['BuildAndSignStep.imageDigest'] ]
+    jobs:
+      - deployment: StagingRollout
+        displayName: 'Deploy to mr-stage'
+        pool:
+          name: 'mdp-mr-runners-eus2-01'
+        environment: 'mr-stage'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: stages/progressive-deploy.yml
+                  parameters:
+                    environmentName: 'stage'
+                    computeTarget: '${{ parameters.computeTarget }}'
+                    serviceName: '${{ parameters.serviceName }}'
+                    imageRepository: '${{ parameters.imageRepository }}'
+                    imageDigest: '$(digest)'
+                    canaryDurationMinutes: 3
+
+  - stage: DeployProduction
+    displayName: '3. Progressive Canary Delivery to Production'
+    dependsOn:
+      - BuildAndAttest
+      - DeployStaging
+    condition: |
+      and(
+        eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+        eq('${{ parameters.emergencyHotfixMode }}', 'false'),
+        in(dependencies.DeployStaging.result, 'Succeeded')
+      )
+    variables:
+      digest: $[ stageDependencies.BuildAndAttest.CI_Build_Sign.outputs['BuildAndSignStep.imageDigest'] ]
+    jobs:
+      - deployment: ProductionCanary
+        displayName: 'Progressive Rollout to mr-prod'
+        pool:
+          name: 'mdp-mr-runners-eus2-01'
+        environment: 'mr-prod'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: stages/progressive-deploy.yml
+                  parameters:
+                    environmentName: 'prod'
+                    computeTarget: '${{ parameters.computeTarget }}'
+                    serviceName: '${{ parameters.serviceName }}'
+                    imageRepository: '${{ parameters.imageRepository }}'
+                    imageDigest: '$(digest)'
+                    canaryDurationMinutes: ${{ parameters.canaryDurationMinutes }}
+
+  - stage: EmergencyHotfixProduction
+    displayName: '3E. Controlled Emergency Hotfix Lane'
+    dependsOn: BuildAndAttest
+    condition: |
+      and(
+        succeeded(),
+        eq('${{ parameters.emergencyHotfixMode }}', 'true'),
+        ne('${{ parameters.incidentTicketId }}', '')
+      )
+    variables:
+      digest: $[ stageDependencies.BuildAndAttest.CI_Build_Sign.outputs['BuildAndSignStep.imageDigest'] ]
+    jobs:
+      - deployment: EmergencyProdRollout
+        displayName: 'Expedited Prod Deploy (${{ parameters.incidentTicketId }})'
+        pool:
+          name: 'mdp-mr-runners-eus2-01'
+        environment: 'mr-prod-emergency'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - template: stages/emergency-hotfix.yml
+                  parameters:
+                    computeTarget: '${{ parameters.computeTarget }}'
+                    serviceName: '${{ parameters.serviceName }}'
+                    imageRepository: '${{ parameters.imageRepository }}'
+                    imageDigest: '$(digest)'
+                    incidentTicketId: '${{ parameters.incidentTicketId }}'

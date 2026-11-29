@@ -1,0 +1,25 @@
+{
+  "policyName": "MR-Prod-AKS-Operator-JIT-Policy",
+  "scope": "/subscriptions/3b90c647-1e84-4f25-a713-6c2d8e4b9105",
+  "roleDefinitionName": "Azure Kubernetes Service RBAC Writer",
+  "rules": {
+    "maximumActivationDuration": "PT2H",
+    "requireMultiFactorAuthentication": true,
+    "requireJustification": true,
+    "requireTicketInformation": true,
+    "requireApproval": true,
+    "primaryApprovers": [
+      {
+        "type": "Group",
+        "description": "grp-mr-incident-commanders"
+      },
+      {
+        "type": "Group",
+        "description": "grp-mr-platform-oncall-leads"
+      }
+    ],
+    "notificationRecipients": [
+      "secops-alerts@meridianridge.io"
+    ]
+  }
+}

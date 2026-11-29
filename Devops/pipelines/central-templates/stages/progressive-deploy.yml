@@ -1,0 +1,77 @@
+parameters:
+  - name: environmentName
+    type: string
+  - name: computeTarget
+    type: string
+  - name: serviceName
+    type: string
+  - name: imageRepository
+    type: string
+  - name: imageDigest
+    type: string
+  - name: canaryDurationMinutes
+    type: number
+    default: 15
+
+steps:
+  - ${{ if eq(parameters.computeTarget, 'aks') }}:
+    - task: AzureCLI@2
+      displayName: 'AKS Progressive Canary Rollout (Istio + Flagger)'
+      inputs:
+        azureSubscription: 'sc-mr-deploy-${{ parameters.environmentName }}-oidc'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          set -euo pipefail
+          RG="rg-mr-${{ parameters.serviceName }}-${{ parameters.environmentName }}-eus2-01"
+          CLUSTER="aks-mr-${{ parameters.environmentName }}-eus2-01"
+          NS="ns-${{ parameters.serviceName }}-${{ parameters.environmentName }}"
+          IMAGE="acrmrprodshared01.azurecr.io/${{ parameters.imageRepository }}@${{ parameters.imageDigest }}"
+
+          az aks get-credentials --resource-group "${RG}" --name "${CLUSTER}" --overwrite-existing
+          kubectl set image deployment/${{ parameters.serviceName }}             ${{ parameters.serviceName }}="${IMAGE}"             -n "${NS}"
+
+          kubectl wait canary/${{ parameters.serviceName }}             --for=condition=Promoted             --timeout="${{ parameters.canaryDurationMinutes }}m"             -n "${NS}"
+
+  - ${{ if eq(parameters.computeTarget, 'aca') }}:
+    - task: AzureCLI@2
+      displayName: 'Azure Container Apps Progressive Revision Rollout'
+      inputs:
+        azureSubscription: 'sc-mr-deploy-${{ parameters.environmentName }}-oidc'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          set -euo pipefail
+          export SERVICE_NAME="${{ parameters.serviceName }}"
+          export ENVIRONMENT_NAME="${{ parameters.environmentName }}"
+          export IMAGE_REPOSITORY="${{ parameters.imageRepository }}"
+          export IMAGE_DIGEST="${{ parameters.imageDigest }}"
+          chmod +x ./progressive-delivery/aca-canary-rollout.sh
+          ./progressive-delivery/aca-canary-rollout.sh
+
+  - ${{ if eq(parameters.computeTarget, 'functions') }}:
+    - task: AzureCLI@2
+      displayName: 'Azure Functions Canary Slot Swap with Auto-Rollback'
+      inputs:
+        azureSubscription: 'sc-mr-deploy-${{ parameters.environmentName }}-oidc'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          set -euo pipefail
+          RG="rg-mr-${{ parameters.serviceName }}-${{ parameters.environmentName }}-eus2-01"
+          FUNC_APP="func-mr-${{ parameters.serviceName }}-${{ parameters.environmentName }}-01"
+          IMAGE="acrmrprodshared01.azurecr.io/${{ parameters.imageRepository }}@${{ parameters.imageDigest }}"
+
+          az functionapp config container set             --name "${FUNC_APP}"             --resource-group "${RG}"             --slot canary             --docker-custom-image-name "${IMAGE}"
+
+          az functionapp traffic-routing set             --name "${FUNC_APP}"             --resource-group "${RG}"             --distribution canary=10
+
+          sleep 120
+
+          HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://${FUNC_APP}-canary.azurewebsites.net/api/health")
+          if [ "${HEALTH_CODE}" != "200" ]; then
+            az functionapp traffic-routing set --name "${FUNC_APP}" --resource-group "${RG}" --distribution canary=0
+            exit 1
+          fi
+
+          az functionapp deployment slot swap             --name "${FUNC_APP}"             --resource-group "${RG}"             --slot canary             --target-slot production

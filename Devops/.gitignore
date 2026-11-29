@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan.json
+*.tfvars
+__pycache__/
+*.py[cod]
+.venv/
+local.settings.json
+*.sarif
+sbom.cdx.json

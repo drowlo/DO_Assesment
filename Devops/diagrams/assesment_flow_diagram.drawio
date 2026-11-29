@@ -1,0 +1,144 @@
+<mxfile host="app.diagrams.net" agent="5.0 (Windows NT 10.0; Win64; x64)">
+  <diagram id="mr-azure-paved-road-flow" name="Azure Paved-Road Delivery Flow">
+    <mxGraphModel dx="1644" dy="903" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="zone_1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=2;dashed=1;verticalAlign=top;spacingTop=8;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;1. Source &amp;amp; Template Control&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#475569;&quot;&gt;Trust Boundary 1 • Squads + Platform&lt;/span&gt;" vertex="1">
+          <mxGeometry height="690" width="330" x="30" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_dev" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;Developer Workstation &amp;amp; PR&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;App Code + ./infra (Bicep/TF) + Unit Tests&lt;br&gt;Branch Policy: 2 Code Owners + Build Gate&lt;/span&gt;" vertex="1">
+          <mxGeometry height="90" width="280" x="55" y="175" as="geometry" />
+        </mxCell>
+        <mxCell id="n_repos" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;Azure Repos (40 Squad Repos)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;checkout-orchestrator, payments-ledger-core&lt;br&gt;Direct push to main blocked&lt;/span&gt;" vertex="1">
+          <mxGeometry height="95" width="280" x="55" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="n_templates" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1E40AF;strokeWidth=1.5;fontSize=12;fontColor=#1E3A8A;" value="&lt;b&gt;mr-platform-templates (v1.4.2)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;golden-service-pipeline.yml (Enforced &#39;extends&#39;)&lt;br&gt;Extension Points: computeTarget, customIntegrationSteps&lt;br&gt;Owner: Platform Engineering (Locked main)&lt;/span&gt;" vertex="1">
+          <mxGeometry height="115" width="280" x="55" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dev_repo" edge="1" parent="1" source="n_dev" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1D4ED8;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;" target="n_repos" value="1. Git PR">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tpl_repo" edge="1" parent="1" source="n_templates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1E40AF;strokeWidth=2;dashed=1;fontSize=11;fontStyle=1;fontColor=#1E40AF;" target="n_repos" value="2. Enforced Schema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0F9FF;strokeColor=#0284C7;strokeWidth=2;dashed=1;verticalAlign=top;spacingTop=8;fontSize=12;fontColor=#0369A1;" value="&lt;b&gt;2. Ephemeral CI &amp;amp; Supply Chain&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#0369A1;&quot;&gt;Trust Boundary 2 • sub-mr-shared-plat-01&lt;/span&gt;" vertex="1">
+          <mxGeometry height="690" width="350" x="410" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_pool" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0284C7;strokeWidth=1.5;fontSize=12;fontColor=#0F172A;" value="&lt;b&gt;Managed DevOps Pool&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;mdp-mr-runners-eus2-01 (Isolated VNet)&lt;br&gt;No Public IP • Azure Firewall Egress&lt;/span&gt;" vertex="1">
+          <mxGeometry height="85" width="300" x="435" y="175" as="geometry" />
+        </mxCell>
+        <mxCell id="n_oidc_ci" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=1.5;fontSize=12;fontColor=#991B1B;" value="&lt;b&gt;Entra Workload Identity (OIDC)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;id-ado-ci-build-eus2-01 (15-min TTL)&lt;br&gt;Zero Static Secrets • AcrPush + Crypto User&lt;/span&gt;" vertex="1">
+          <mxGeometry height="80" width="300" x="435" y="295" as="geometry" />
+        </mxCell>
+        <mxCell id="n_gates" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=1.5;fontSize=12;fontColor=#991B1B;" value="&lt;b&gt;Controls-as-Code Gates&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;• Unit Tests (100% Pass)  • Gitleaks Secrets&lt;br&gt;• Checkov IaC Policy      • Trivy SCA &amp;amp; Image&lt;br&gt;• Syft CycloneDX SBOM Attached via ORAS&lt;/span&gt;" vertex="1">
+          <mxGeometry height="105" width="300" x="435" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="n_hsm" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=1.5;fontSize=12;fontColor=#991B1B;" value="&lt;b&gt;Azure Key Vault Managed HSM&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;kv-mr-prod-signing-01 (FIPS 140-3 Level 3)&lt;br&gt;Notation CLI COSE Image Digest Signing&lt;/span&gt;" vertex="1">
+          <mxGeometry height="80" width="300" x="435" y="545" as="geometry" />
+        </mxCell>
+        <mxCell id="n_acr" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=1.5;fontSize=12;fontColor=#1E3A8A;" value="&lt;b&gt;ACR Premium (Geo-Replicated)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;acrmrprodshared01.azurecr.io&lt;br&gt;Immutable @sha256 + SBOM + COSE Sig&lt;/span&gt;" vertex="1">
+          <mxGeometry height="90" width="300" x="435" y="660" as="geometry" />
+        </mxCell>
+        <mxCell id="e_repo_pool" edge="1" parent="1" source="n_repos" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284C7;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#0284C7;" target="n_pool" value="3. Trigger CI">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="387" />
+              <mxPoint x="380" y="217" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_pool_oidc" edge="1" parent="1" source="n_pool" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=1.8;" target="n_oidc_ci" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_oidc_gates" edge="1" parent="1" source="n_oidc_ci" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#DC2626;strokeWidth=1.8;" target="n_gates" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_gates_hsm" edge="1" parent="1" source="n_gates" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#B91C1C;" target="n_hsm" value="4. Sign Digest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_hsm_acr" edge="1" parent="1" source="n_hsm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1D4ED8;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#1D4ED8;" target="n_acr" value="5. Push Signed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#15803D;strokeWidth=2;dashed=1;verticalAlign=top;spacingTop=8;fontSize=12;fontColor=#15803D;" value="&lt;b&gt;3. Production Governance &amp;amp; Multi-AZ Runtime&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#15803D;&quot;&gt;Trust Boundary 3 • sub-mr-workloads-prod-01 • East US 2 (AZ 1, 2, 3)&lt;/span&gt;" vertex="1">
+          <mxGeometry height="690" width="440" x="815" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_cd_gate" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#1D4ED8;strokeWidth=1.5;fontSize=12;fontColor=#1E3A8A;" value="&lt;b&gt;Azure Pipelines &#39;mr-prod&#39; &amp;amp; Entra PIM&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;Required Template v1.4.2 + Squad Owner Approval&lt;br&gt;id-ado-cd-prod-eus2-01 (Scoped RG) • PIM JIT Max 2h&lt;/span&gt;" vertex="1">
+          <mxGeometry height="85" width="390" x="840" y="175" as="geometry" />
+        </mxCell>
+        <mxCell id="n_ratify" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=1.5;fontSize=12;fontColor=#991B1B;" value="&lt;b&gt;Azure Policies&lt;/b&gt;" vertex="1">
+          <mxGeometry height="70" width="390" x="840" y="295" as="geometry" />
+        </mxCell>
+        <mxCell id="n_waf" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#475569;strokeWidth=1.5;fontSize=11;fontColor=#0F172A;" value="&lt;b&gt;Ingress: Azure Front Door /WAF&lt;/b&gt;" vertex="1">
+          <mxGeometry height="45" width="390" x="840" y="395" as="geometry" />
+        </mxCell>
+        <mxCell id="n_pg" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEFCE8;strokeColor=#A16207;strokeWidth=1.5;fontSize=11;fontColor=#854D0E;" value="&lt;b&gt;Azure Database for PostgreSQL Flexible Server (Zone-Redundant HA)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;psql-mr-checkout-prod-eus2-01 • Private Endpoint Only (TLS 1.3)&lt;br&gt;Zero-Downtime Expand → Migrate → Contract Schema Pattern&lt;/span&gt;" vertex="1">
+          <mxGeometry height="95" width="390" x="840" y="655" as="geometry" />
+        </mxCell>
+        <mxCell id="e_acr_cd" edge="1" parent="1" source="n_acr" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1D4ED8;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1D4ED8;" target="n_cd_gate" value="6. Promote @sha256">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="788" y="705" />
+              <mxPoint x="788" y="217" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_cd_ratify" edge="1" parent="1" source="n_cd_gate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=1.8;" target="n_ratify" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_waf_aca" edge="1" parent="1" source="n_waf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=1.5;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1035" y="470" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_aca_pg" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#A16207;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#854D0E;" target="n_pg" value="Private Endpoint">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1035" y="590" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="zone_4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=2;dashed=1;verticalAlign=top;spacingTop=8;fontSize=12;fontColor=#B45309;" value="&lt;b&gt;4. Telemetry &amp;amp; Immutable Audit&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:10px;color:#B45309;&quot;&gt;Trust Boundary 4 • Platform + SecOps&lt;/span&gt;" vertex="1">
+          <mxGeometry height="690" width="310" x="1310" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n_mon" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#0284C7;strokeWidth=1.5;fontSize=12;fontColor=#0369A1;" value="&lt;b&gt;Azure Monitor &amp;amp; App Insights&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;Managed Prometheus + OTel Collector&lt;br&gt;Canary SLO Guardrails:&lt;br&gt;• 5xx Error Rate ≤ 0.5%&lt;br&gt;• p99 Latency ≤ 250ms&lt;/span&gt;" vertex="1">
+          <mxGeometry height="135" width="260" x="1335" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="n_law" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEFCE8;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;fontColor=#92400E;" value="&lt;b&gt;Log Analytics &amp;amp; Sentinel&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;law-mr-secops-prod-01&lt;br&gt;DORA &amp;amp; Control KQL Engine&lt;br&gt;PIM Elevation &amp;amp; Policy Alerts&lt;/span&gt;" vertex="1">
+          <mxGeometry height="125" width="260" x="1335" y="395" as="geometry" />
+        </mxCell>
+        <mxCell id="n_worm" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#B91C1C;strokeWidth=1.5;fontSize=12;fontColor=#991B1B;" value="&lt;b&gt;Immutable WORM Blob Storage&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:11px;&quot;&gt;stmrprodevidence01 (365d Lock)&lt;br&gt;Signed SBOMs, SARIF Reports,&lt;br&gt;Emergency JSON &amp;amp; 24h Reconciliations&lt;/span&gt;" vertex="1">
+          <mxGeometry height="135" width="260" x="1335" y="595" as="geometry" />
+        </mxCell>
+        <mxCell id="e_func_mon" edge="1" parent="1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#0284C7;strokeWidth=2;fontSize=10;fontStyle=1;fontColor=#0284C7;" target="n_mon" value="7. OTel Metrics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1280" y="510" />
+              <mxPoint x="1280" y="257" />
+            </Array>
+            <mxPoint x="1230" y="510" as="sourcePoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_mon_func_rb" edge="1" parent="1" source="n_mon" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#DC2626;strokeWidth=2;dashed=1;fontSize=10;fontStyle=1;fontColor=#DC2626;" value="Auto-Rollback">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1295" y="295" />
+              <mxPoint x="1295" y="550" />
+            </Array>
+            <mxPoint x="1230" y="550" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_mon_law" edge="1" parent="1" source="n_mon" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#D97706;strokeWidth=1.8;" target="n_law" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_law_worm" edge="1" parent="1" source="n_law" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B91C1C;strokeWidth=1.8;fontSize=10;fontStyle=1;fontColor=#B91C1C;" target="n_worm" value="WORM Lock">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend_bar" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;strokeWidth=1;fontSize=11;fontColor=#334155;" value="&lt;b&gt;Legend:&lt;/b&gt;   Dashed Containers = Trust Boundaries   |   Red = Zero-Trust Security Controls (OIDC / HSM / Ratify / PIM / WORM)   |   Green = Multi-AZ Compute   |   Yellow = Stateful &amp;amp; Audit Stores" vertex="1">
+          <mxGeometry height="42" width="1590" x="30" y="820" as="geometry" />
+        </mxCell>
+        <mxCell id="RiepKL8y46zY4j12xnY9-1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;" value="Apps/Functions/Conatiners" vertex="1">
+          <mxGeometry height="95" width="390" x="840" y="480" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

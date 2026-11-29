@@ -1,0 +1,33 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "azurerm_storage_account.checkout_events",
+      "type": "azurerm_storage_account",
+      "change": {
+        "after": {
+          "allow_nested_items_to_be_public": false,
+          "min_tls_version": "TLS1_2"
+        }
+      }
+    },
+    {
+      "address": "azurerm_key_vault.service_secrets",
+      "type": "azurerm_key_vault",
+      "change": {
+        "after": {
+          "purge_protection_enabled": true
+        }
+      }
+    },
+    {
+      "address": "azurerm_postgresql_flexible_server.checkout_db",
+      "type": "azurerm_postgresql_flexible_server",
+      "change": {
+        "after": {
+          "public_network_access_enabled": false
+        }
+      }
+    }
+  ]
+}

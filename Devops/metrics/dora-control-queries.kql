@@ -1,0 +1,14 @@
+let window = 30d;
+PipelineAudit_CL
+| where TimeGenerated > ago(window)
+| where Stage_s in ("DeployProduction", "EmergencyHotfixProduction") and Status_s == "Succeeded"
+| summarize
+    UniqueReleases = dcount(strcat(ImageDigest_s, "-", GitTreeHash_s)),
+    MedianLeadTimeMin = percentile(datetime_diff('minute', TimeGenerated, EarliestCommitTime_t), 50),
+    FailedReleases = dcountif(ImageDigest_s, RollbackTriggered_b == true or EmergencyMode_b == true),
+    EmergencyDeploys = dcountif(ImageDigest_s, EmergencyMode_b == true)
+    by SquadName_s
+| extend
+    ChangeFailureRatePct = round(100.0 * FailedReleases / UniqueReleases, 2),
+    EmergencyBypassPct = round(100.0 * EmergencyDeploys / UniqueReleases, 2)
+| order by UniqueReleases desc

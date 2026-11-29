@@ -1,0 +1,41 @@
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: default-strict-mtls
+  namespace: ns-checkout-prod
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: flagger.app/v1beta1
+kind: Canary
+metadata:
+  name: checkout-orchestrator
+  namespace: ns-checkout-prod
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: checkout-orchestrator
+  progressDeadlineSeconds: 900
+  service:
+    port: 8080
+    targetPort: 8080
+    gateways:
+      - aks-istio-ingress/public-gateway
+    hosts:
+      - checkout.meridianridge.io
+  analysis:
+    interval: 3m
+    threshold: 2
+    maxWeight: 50
+    stepWeight: 15
+    metrics:
+      - name: request-success-rate
+        thresholdRange:
+          min: 99.5
+        interval: 1m
+      - name: request-duration
+        thresholdRange:
+          max: 250
+        interval: 1m

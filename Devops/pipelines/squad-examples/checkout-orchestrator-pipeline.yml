@@ -1,0 +1,32 @@
+# Repository: checkout-orchestrator
+# Owner: squad-checkout-core <priya.nair@meridianridge.io>
+trigger:
+  branches:
+    include:
+      - main
+      - hotfix/*
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: PlatformEngineering/mr-platform-templates
+      ref: refs/tags/v1.4.2
+
+extends:
+  template: golden-service-pipeline.yml@templates
+  parameters:
+    serviceName: 'checkout-orchestrator'
+    computeTarget: 'aks'
+    imageRepository: 'checkout/checkout-orchestrator'
+    dockerfilePath: 'Dockerfile'
+    canaryDurationMinutes: 15
+    customIntegrationSteps:
+      - task: Bash@3
+        displayName: 'Checkout Domain Contract & Payment Ledger Sandbox Tests'
+        inputs:
+          targetType: 'inline'
+          script: |
+            set -euo pipefail
+            npm run test:contract
+            npm run test:ledger-sandbox

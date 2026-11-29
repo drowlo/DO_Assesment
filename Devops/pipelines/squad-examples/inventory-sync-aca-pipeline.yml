@@ -1,0 +1,22 @@
+# Repository: inventory-sync-worker
+# Owner: squad-inventory-sync <rohan.kulkarni@meridianridge.io>
+trigger:
+  branches:
+    include:
+      - main
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: PlatformEngineering/mr-platform-templates
+      ref: refs/tags/v1.4.2
+
+extends:
+  template: golden-service-pipeline.yml@templates
+  parameters:
+    serviceName: 'inventory-sync'
+    computeTarget: 'aca'
+    imageRepository: 'inventory/inventory-sync'
+    dockerfilePath: 'Dockerfile'
+    canaryDurationMinutes: 10
